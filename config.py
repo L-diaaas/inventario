@@ -22,6 +22,8 @@ CORS(
     max_age=600
 )
 
+CORS(app, origins=["http://localhost:5173"], supports_credentials=False)
+
 app.config['HOST'] = os.environ.get('HOST', '127.0.0.1')
 app.config['PORT'] = int(os.environ.get('PORT', 5000))
 app.config['DEBUG'] = os.environ.get('FLASK_DEBUG', '0') == '1'

@@ -92,7 +92,6 @@ def obter_tipo_tomada(id):
     return registro.to_dict(), 200
 
 @tipo_tomada_bp.route('/<int:id>/foto', methods=['GET'])
-@apenas_ti
 def obter_foto_tipo_tomada(id):
     registro = db.get_or_404(TipoTomada, id)
     if not registro.foto:
