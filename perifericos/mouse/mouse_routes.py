@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 mouse_bp = Blueprint('mouse_routes', __name__, url_prefix='/mouses')
 
-STATUS_VALIDOS = {'livre', 'ocupado', 'sucata', 'inativo'}
+STATUS_VALIDOS = {'livre', 'em_uso', 'sucata', 'sobrando'}
 TIPOS_VALIDOS = {'com_fio', 'bluetooth'}
 
 def validar_status(status):
@@ -29,6 +29,10 @@ def validar_marca_id(marca_id):
     if not db.session.get(Marca, marca_id):
         return None, ({'error': 'Essa marca não existe ou não foi cadastrada.'}, 400)
     return marca_id, None
+
+def _mouse_em_uso(mouse):
+    from equipamentos.maquina.maquina_model import Maquina
+    return Maquina.query.filter_by(mouse_id=mouse.id).first()
 
 @mouse_bp.route('/', methods=['POST'])
 @apenas_ti
@@ -72,7 +76,6 @@ def obter_mouse(id):
     mouse = Mouse.query.get_or_404(id)
     return mouse.to_dict(), 200
 
-
 @mouse_bp.route('/<int:id>', methods=['PATCH'])
 @apenas_ti
 def atualizar_mouse(id):
@@ -98,6 +101,8 @@ def atualizar_mouse(id):
         status, erro = validar_status(dados['status'])
         if erro:
             return erro
+        if status == 'sucata' and _mouse_em_uso(mouse):
+            return {'error': 'Mouse em uso não pode ser marcado como sucata. Desvincule da máquina primeiro.'}, 409
         mouse.status = status
 
     try:
@@ -110,7 +115,6 @@ def atualizar_mouse(id):
         return {'error': 'Erro ao atualizar o mouse.'}, 500
 
     return {'mensagem': 'Mouse atualizado com sucesso', 'mouse': mouse.to_dict()}, 200
-
 
 @mouse_bp.route('/<int:id>', methods=['DELETE'])
 @apenas_ti

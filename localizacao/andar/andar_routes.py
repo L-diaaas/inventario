@@ -6,7 +6,6 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 andar_bp = Blueprint('andar_routes', __name__, url_prefix='/andares')
 
-
 @andar_bp.route('/', methods=['POST'])
 @apenas_ti
 def adicionar_andar():
@@ -63,7 +62,6 @@ def atualizar_andar(id):
         return {'error': 'Erro ao atualizar o andar.'}, 500
 
     return {'mensagem': 'Andar atualizado com sucesso', 'andar': andar.to_dict()}, 200
-
 
 @andar_bp.route('/<int:id>', methods=['DELETE'])
 @apenas_ti

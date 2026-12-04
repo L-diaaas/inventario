@@ -4,11 +4,12 @@ from componentes.memoria_ram.memoria_ram_model import MemoriaRam, validar_quanti
 from equipamentos.maquina.maquina_model import Maquina
 from pessoas.auth.decorators import apenas_ti
 from catalogos.tipo_memoria_ram.tipo_memoria_ram_model import TipoMemoria
+from componentes.status_helper import marcar_sucata_manual
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 memoria_ram_bp = Blueprint('memoria_ram_routes', __name__, url_prefix='/memorias-ram')
 
-STATUS_VALIDOS = {'em_uso', 'sucata', 'sobrando'}
+STATUS_VALIDOS = {'livre', 'em_uso', 'sucata', 'sobrando'}
 
 def validar_status(status):
     if not isinstance(status, str):
@@ -30,17 +31,23 @@ def validar_maquina_id_e_slots(maquina_id, id_ram_atual=None):
         return None, None
     if isinstance(maquina_id, bool) or not isinstance(maquina_id, int):
         return None, ({'error': 'maquina_id deve ser um número inteiro.'}, 400)
-    
+
     maquina = db.session.get(Maquina, maquina_id)
     if not maquina:
         return None, ({'error': f'Não existe máquina com o id {maquina_id}.'}, 400)
 
+    # Bloqueia realocação de RAM em sucata
+    if id_ram_atual:
+        ram_atual = db.session.get(MemoriaRam, id_ram_atual)
+        if ram_atual and ram_atual.status == 'sucata':
+            return None, ({'error': 'Memória em sucata não pode ser realocada.'}, 400)
+
     slots_totais = maquina.modelo.slots_ram_total if (maquina.modelo and maquina.modelo.slots_ram_total) else 2
-    
+
     query = MemoriaRam.query.filter_by(maquina_id=maquina_id)
     if id_ram_atual:
         query = query.filter(MemoriaRam.id != id_ram_atual)
-    
+
     slots_usados = query.count()
     if slots_usados >= slots_totais:
         return None, ({'error': f'Limite de slots de RAM ({slots_totais}) atingido para esta máquina.'}, 400)
@@ -60,13 +67,17 @@ def adicionar_memoria_ram():
     if erro:
         return erro
 
-    status, erro = validar_status(dados.get('status', 'em_uso'))
+    status, erro = validar_status(dados.get('status', 'livre'))   # ✅ livre
     if erro:
         return erro
 
     maquina_id, erro = validar_maquina_id_e_slots(dados.get('maquina_id'))
     if erro:
         return erro
+
+    # Se já vem alocada, força em_uso
+    if maquina_id and status in ('livre', 'sobrando'):
+        status = 'em_uso'
 
     try:
         nova = MemoriaRam(quantidade=quantidade, tipo_memoria_ram_id=tipo_id, status=status, maquina_id=maquina_id)
@@ -114,17 +125,23 @@ def atualizar_memoria_ram(id):
             return erro
         memoria.tipo_memoria_ram_id = tipo_id
 
-    if 'status' in dados:
-        status, erro = validar_status(dados['status'])
-        if erro:
-            return erro
-        memoria.status = status
-
     if 'maquina_id' in dados:
         maquina_id, erro = validar_maquina_id_e_slots(dados['maquina_id'], id_ram_atual=id)
         if erro:
             return erro
         memoria.maquina_id = maquina_id
+
+    if 'status' in dados:
+        status, erro = validar_status(dados['status'])
+        if erro:
+            return erro
+        if status == 'sucata':
+            marcar_sucata_manual(memoria)   # ✅ desaloca + sucata
+        else:
+            memoria.status = status
+            # Se alocada e status voltou para livre/sobrando, força em_uso
+            if memoria.maquina_id and memoria.status in ('livre', 'sobrando'):
+                memoria.status = 'em_uso'
 
     try:
         db.session.commit()

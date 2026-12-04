@@ -14,13 +14,7 @@ app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
 origens = [o.strip() for o in os.environ.get('CORS_ORIGINS', '').split(',') if o.strip()]
-CORS(
-    app,
-    origins= origens,
-    methods=['GET','POST','PATCH','DELETE','OPTIONS'],
-    allow_headers=['Content-Type', 'Authorization'],
-    max_age=600
-)
+CORS(app, origins= origens, methods=['GET','POST','PATCH','DELETE','OPTIONS'], allow_headers=['Content-Type', 'Authorization'], max_age=600)
 
 CORS(app, origins=["http://localhost:5173"], supports_credentials=False)
 

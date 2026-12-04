@@ -154,7 +154,6 @@ def inativar_membro(id):
         db.session.rollback()
         return {'error': 'Erro ao inativar membro.'}, 500
 
-    # Log simples de auditoria
     from flask import current_app
     current_app.logger.info(
         f'TI {get_jwt_identity()} inativou TI {id} ({alvo.email})'

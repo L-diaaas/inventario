@@ -25,20 +25,17 @@ def adicionar_tipo_ram():
 
     return {'mensagem': 'Tipo de memória RAM cadastrado com sucesso', 'tipo': novo_tipo.to_dict()}, 201
 
-
 @tipo_memoria_ram_bp.route('/', methods=['GET'])
 @apenas_ti
 def listar_tipos_memoria_ram():
     tipos = TipoMemoria.query.all()
     return [tipo.to_dict() for tipo in tipos], 200
 
-
 @tipo_memoria_ram_bp.route('/<int:id>', methods=['GET'])
 @apenas_ti
 def obter_tipo_ram(id):
     tipo = TipoMemoria.query.get_or_404(id)
     return tipo.to_dict(), 200
-
 
 @tipo_memoria_ram_bp.route('/<int:id>', methods=['PATCH'])
 @apenas_ti
@@ -65,7 +62,6 @@ def atualizar_tipo_memoria_ram(id):
         return {'error': 'Erro ao atualizar o tipo de memória RAM.'}, 500
 
     return {'mensagem': 'Tipo de memória RAM atualizado com sucesso', 'tipo': tipo_ram.to_dict()}, 200
-
 
 @tipo_memoria_ram_bp.route('/<int:id>', methods=['DELETE'])
 @apenas_ti

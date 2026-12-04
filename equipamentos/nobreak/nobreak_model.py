@@ -21,11 +21,6 @@ class Nobreak(db.Model):
     qtd_tomadas_id = db.Column(db.Integer, db.ForeignKey('quantidade_tomadas.id'), nullable=False)
     tipo_tomada_id = db.Column(db.Integer, db.ForeignKey('tipos_tomadas.id'), nullable=False)
 
-
-
-
-    
-
     def __init__(self, codigo, modelo_nobreak_id, voltagem_id, qtd_tomadas_id,
                  tipo_tomada_id, status='em_uso', data_troca_bateria=None, foto=None):
         self.codigo = codigo
@@ -102,6 +97,4 @@ def validar_data_troca_bateria(valor):
     if data > date.today():
         return None, ({'error': 'A data da troca da bateria não pode estar no futuro.'}, 400)
 
-    return data, None
-
-    
+    return data, None    

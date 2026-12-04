@@ -1,6 +1,6 @@
 from config import db
 
-STATUS_ARMAZENAMENTO = ('em_uso', 'sucata', 'sobrando')
+STATUS_ARMAZENAMENTO = ('livre', 'em_uso', 'sucata', 'sobrando')
 
 class Armazenamento(db.Model):
     __tablename__ = 'armazenamento'
@@ -10,13 +10,13 @@ class Armazenamento(db.Model):
     status = db.Column(
         db.Enum(*STATUS_ARMAZENAMENTO, name='status_armazenamento'),
         nullable=False,
-        default='em_uso'
+        default='livre'
     )
 
     maquina_id = db.Column(db.Integer, db.ForeignKey('maquinas.id'), nullable=True)
     maquina = db.relationship('Maquina', backref='armazenamentos')
 
-    def __init__(self, quantidade, status='em_uso', maquina_id=None):
+    def __init__(self, quantidade, status='livre', maquina_id=None):
         self.quantidade = quantidade
         self.status = status
         self.maquina_id = maquina_id

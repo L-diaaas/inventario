@@ -1,11 +1,17 @@
 from config import db
 
+STATUS_MONITOR = ('livre', 'em_uso', 'sucata', 'sobrando')
+
 class Monitor(db.Model):
     __tablename__ = 'monitores'
 
     id = db.Column(db.Integer, primary_key=True)
     polegadas = db.Column(db.Numeric(4, 1), nullable=False)
-    status = db.Column(db.Enum('livre', 'ocupado', 'sucata', 'inativo', name='status_monitor'),nullable=False,default='livre')
+    status = db.Column(
+        db.Enum(*STATUS_MONITOR, name='status_monitor'),
+        nullable=False,
+        default='livre'
+    )
 
     marca_id = db.Column(db.Integer, db.ForeignKey('marcas.id'), nullable=False)
 
@@ -32,7 +38,8 @@ class Monitor(db.Model):
             } if maquina_uso else None
         }
 
-def validar_polegadas(polegadas, marca_id,id_atual=None):
+def validar_polegadas(polegadas, marca_id, id_atual=None):
+    """Valida só o valor. Não verifica duplicidade (permitido ter 2+ iguais)."""
     if polegadas is None or isinstance(polegadas, bool):
         return None, ({'error': 'As polegadas do monitor são obrigatórias.'}, 400)
 
@@ -47,11 +54,5 @@ def validar_polegadas(polegadas, marca_id,id_atual=None):
         return None, ({'error': 'As polegadas devem ser no mínimo 10.'}, 400)
     if valor > 100:
         return None, ({'error': 'As polegadas devem ser no máximo 100.'}, 400)
-
-    query = Monitor.query.filter_by(polegadas=valor, marca_id=marca_id)
-    if id_atual:
-        query = query.filter(Monitor.id != id_atual)
-    if query.first():
-        return None, ({'error': 'Já existe um monitor dessa marca com essas polegadas.'}, 409)
 
     return valor, None

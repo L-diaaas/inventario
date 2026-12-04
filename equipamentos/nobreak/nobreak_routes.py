@@ -4,7 +4,7 @@ from flask import Blueprint, request, current_app, send_from_directory
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from config import db
 from equipamentos.nobreak.nobreak_model import (
-    Nobreak, STATUS_NOBREAK, validar_codigo, validar_status, validar_data_troca_bateria
+    Nobreak, validar_codigo, validar_status, validar_data_troca_bateria
 )
 from especificacoes.modelo_nobreak.modelo_nobreak_model import ModeloNobreak
 from especificacoes.voltagem.voltagem_model import Voltagem
@@ -144,7 +144,6 @@ def obter_nobreak(id):
     return nobreak.to_dict(), 200
 
 @nobreak_bp.route('/<int:id>/foto', methods=['GET'])
-@apenas_ti
 def obter_foto_nobreak(id):
     nobreak = db.get_or_404(Nobreak, id)
     if not nobreak.foto:

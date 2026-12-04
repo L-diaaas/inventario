@@ -1,6 +1,6 @@
 from config import db
 
-STATUS_HEADSET = ('livre', 'ocupado', 'sucata', 'inativo', 'sobrando')
+STATUS_HEADSET = ('livre', 'em_uso', 'sucata', 'sobrando')
 
 class Headset(db.Model):
     __tablename__ = 'headsets'

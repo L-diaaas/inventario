@@ -16,12 +16,19 @@ ROTAS_LIVRES = {'/', '/equipe-ti/login'}
 def home():
     return "API Inventario Cervix funcionando!"
 
+def _rota_publica(path: str) -> bool:
+    if path in ROTAS_LIVRES:
+        return True
+    # Fotos de nobreaks e tipos de tomada
+    if path.endswith('/foto'):
+        return True
+    return False
+
 @app.before_request
 def exigir_autenticacao():
-    if request.method == 'OPTIONS' or request.path in ROTAS_LIVRES:
+    if request.method == 'OPTIONS' or _rota_publica(request.path):
         return
 
-    # Se faltar token ou ele for inválido/expirado, levanta erro e cai nos handlers abaixo (401)
     verify_jwt_in_request()
 
     membro = db.session.get(EquipeTI, int(get_jwt_identity()))
@@ -53,7 +60,6 @@ def arquivo_grande(e):
 def erro_interno(e):
     app.logger.exception('Erro interno não tratado')
     return jsonify({'error': 'Erro interno do servidor.'}), 500
-
 
 if __name__ == '__main__':
     with app.app_context():

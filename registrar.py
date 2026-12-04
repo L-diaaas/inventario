@@ -5,7 +5,7 @@ from flask import Blueprint
 BASE = Path(__file__).parent
 PASTAS = ['catalogos', 'componentes', 'especificacoes',
           'localizacao', 'perifericos', 'pessoas', 'equipamentos',
-          'dashboard', 'auditoria']
+          'dashboard', 'auditoria', 'lembrete']
 
 def registrar_blueprints(app):
     for pasta in PASTAS:

@@ -1,5 +1,7 @@
 from config import db
 
+STATUS_MOUSE = ('livre', 'em_uso', 'sucata', 'sobrando')
+
 class Mouse(db.Model):
     __tablename__ = 'mouses'
 
@@ -9,7 +11,7 @@ class Mouse(db.Model):
         nullable=False
     )
     status = db.Column(
-        db.Enum('livre', 'ocupado', 'sucata', 'inativo', name='status_mouse'),
+        db.Enum(*STATUS_MOUSE, name='status_mouse'),   # ✅ * no lugar de +
         nullable=False,
         default='livre'
     )

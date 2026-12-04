@@ -2,12 +2,12 @@ from flask import Blueprint, request
 from config import db
 from componentes.armazenamento.armazenamento_model import Armazenamento, validar_quantidade
 from pessoas.auth.decorators import apenas_ti
+from componentes.status_helper import marcar_sucata_manual
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 armazenamento_bp = Blueprint('armazenamento_routes', __name__, url_prefix='/armazenamentos')
 
-STATUS_VALIDOS = {'em_uso', 'sucata'}
-
+STATUS_VALIDOS = {'livre', 'em_uso', 'sucata', 'sobrando'}
 
 def validar_status(status):
     if not isinstance(status, str):
@@ -16,7 +16,6 @@ def validar_status(status):
     if status not in STATUS_VALIDOS:
         return None, ({'error': f'Status inválido. Use um de: {", ".join(sorted(STATUS_VALIDOS))}.'}, 400)
     return status, None
-
 
 @armazenamento_bp.route('/', methods=['POST'])
 @apenas_ti
@@ -27,7 +26,7 @@ def adicionar_armazenamento():
     if erro:
         return erro
 
-    status, erro = validar_status(dados.get('status', 'em_uso'))
+    status, erro = validar_status(dados.get('status', 'livre'))   # ✅ livre
     if erro:
         return erro
 
@@ -44,20 +43,17 @@ def adicionar_armazenamento():
 
     return {'mensagem': 'Novo armazenamento cadastrado com sucesso', 'armazenamento': novo.to_dict()}, 201
 
-
 @armazenamento_bp.route('/', methods=['GET'])
 @apenas_ti
 def listar_armazenamentos():
     armazenamentos = Armazenamento.query.all()
     return [a.to_dict() for a in armazenamentos], 200
 
-
 @armazenamento_bp.route('/<int:id>', methods=['GET'])
 @apenas_ti
 def obter_armazenamento(id):
     armazenamento = Armazenamento.query.get_or_404(id)
     return armazenamento.to_dict(), 200
-
 
 @armazenamento_bp.route('/<int:id>', methods=['PATCH'])
 @apenas_ti
@@ -78,7 +74,12 @@ def atualizar_armazenamento(id):
         status, erro = validar_status(dados['status'])
         if erro:
             return erro
-        armazenamento.status = status
+        if status == 'sucata':
+            marcar_sucata_manual(armazenamento)   # ✅ desaloca
+        else:
+            armazenamento.status = status
+            if armazenamento.maquina_id and armazenamento.status in ('livre', 'sobrando'):
+                armazenamento.status = 'em_uso'
 
     try:
         db.session.commit()
@@ -90,7 +91,6 @@ def atualizar_armazenamento(id):
         return {'error': 'Erro ao atualizar o armazenamento.'}, 500
 
     return {'mensagem': 'Armazenamento atualizado com sucesso', 'armazenamento': armazenamento.to_dict()}, 200
-
 
 @armazenamento_bp.route('/<int:id>', methods=['DELETE'])
 @apenas_ti

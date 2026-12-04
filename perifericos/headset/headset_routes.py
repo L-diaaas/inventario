@@ -3,18 +3,17 @@ from config import db
 from perifericos.headset.headset_model import Headset, validar_modelo
 from pessoas.auth.decorators import apenas_ti
 from catalogos.marca.marca_model import Marca
+from componentes.status_helper import marcar_sucata_manual
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 headset_bp = Blueprint('headset_routes', __name__, url_prefix='/headsets')
 
-STATUS_VALIDOS = {'livre', 'ocupado', 'sucata', 'inativo'}
-
+STATUS_VALIDOS = {'livre', 'em_uso', 'sucata', 'sobrando'}
 
 def validar_status(status):
     if not isinstance(status, str) or status.strip().lower() not in STATUS_VALIDOS:
         return None, ({'error': f'Status inválido. Use um de: {", ".join(sorted(STATUS_VALIDOS))}.'}, 400)
     return status.strip().lower(), None
-
 
 def validar_marca_id(marca_id):
     if isinstance(marca_id, bool) or not isinstance(marca_id, int):
@@ -22,7 +21,6 @@ def validar_marca_id(marca_id):
     if not db.session.get(Marca, marca_id):
         return None, ({'error': 'Essa marca não existe ou não foi cadastrada.'}, 400)
     return marca_id, None
-
 
 @headset_bp.route('/', methods=['POST'])
 @apenas_ti
@@ -37,7 +35,7 @@ def adicionar_headset():
     if erro:
         return erro
 
-    status, erro = validar_status(dados.get('status', 'livre'))
+    status, erro = validar_status(dados.get('status', 'livre'))   # ✅ livre
     if erro:
         return erro
 
@@ -54,20 +52,17 @@ def adicionar_headset():
 
     return {'mensagem': 'Novo headset cadastrado com sucesso', 'headset': novo_headset.to_dict()}, 201
 
-
 @headset_bp.route('/', methods=['GET'])
 @apenas_ti
 def listar_headsets():
     headsets = Headset.query.all()
     return [headset.to_dict() for headset in headsets], 200
 
-
 @headset_bp.route('/<int:id>', methods=['GET'])
 @apenas_ti
 def obter_headset(id):
     headset = Headset.query.get_or_404(id)
     return headset.to_dict(), 200
-
 
 @headset_bp.route('/<int:id>', methods=['PATCH'])
 @apenas_ti
@@ -94,7 +89,12 @@ def atualizar_headset(id):
         status, erro = validar_status(dados['status'])
         if erro:
             return erro
-        headset.status = status
+        if status == 'sucata':
+            marcar_sucata_manual(headset)   # ✅ desaloca
+        else:
+            headset.status = status
+            if headset.maquina_id and headset.status in ('livre', 'sobrando'):
+                headset.status = 'em_uso'
 
     try:
         db.session.commit()
@@ -106,7 +106,6 @@ def atualizar_headset(id):
         return {'error': 'Erro ao atualizar o headset.'}, 500
 
     return {'mensagem': 'Headset atualizado com sucesso', 'headset': headset.to_dict()}, 200
-
 
 @headset_bp.route('/<int:id>', methods=['DELETE'])
 @apenas_ti

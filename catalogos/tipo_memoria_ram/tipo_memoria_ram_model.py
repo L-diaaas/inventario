@@ -23,7 +23,7 @@ def validar_tipo(tipo, id_atual=None):
 
     tipo = tipo.strip()
 
-    if len(tipo) > 50:  # ajuste para o tamanho da sua coluna
+    if len(tipo) > 50:
         return None, ({'error': 'O tipo deve ter no máximo 50 caracteres.'}, 400)
 
     query = TipoMemoria.query.filter(db.func.lower(TipoMemoria.tipo) == tipo.lower())

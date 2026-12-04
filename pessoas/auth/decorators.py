@@ -5,13 +5,11 @@ from flask_jwt_extended import verify_jwt_in_request, get_jwt_identity
 from config import db
 from pessoas.equipe_ti.equipe_ti_model import EquipeTI
 
-
 ROLE_SUPER_ADMIN = 'super_admin'
 ROLE_TI = 'ti'
 ROLE_ESTAGIARIO = 'estagiario'
 
 ROLES_TI = {ROLE_SUPER_ADMIN, ROLE_TI} 
-
 
 def requer_role(*roles):
     def decorator(f):

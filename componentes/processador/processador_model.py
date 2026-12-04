@@ -1,6 +1,6 @@
 from config import db
 
-STATUS_PROCESSADOR = ('em_uso', 'sucata', 'sobrando')
+STATUS_PROCESSADOR = ('livre', 'em_uso', 'sucata', 'sobrando')
 
 class Processador(db.Model):
     __tablename__ = 'processador'
@@ -10,7 +10,7 @@ class Processador(db.Model):
     status = db.Column(
         db.Enum(*STATUS_PROCESSADOR, name='status_processador'),
         nullable=False,
-        default='em_uso'
+        default='livre'
     )
 
     marca_id = db.Column(db.Integer, db.ForeignKey('marcas.id'), nullable=False)
@@ -18,7 +18,7 @@ class Processador(db.Model):
 
     maquina = db.relationship('Maquina', backref='processadores')
 
-    def __init__(self, modelo, marca_id, status='em_uso', maquina_id=None):
+    def __init__(self, modelo, marca_id, status='livre', maquina_id=None):
         self.modelo = modelo
         self.marca_id = marca_id
         self.status = status

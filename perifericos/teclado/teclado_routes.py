@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 teclado_bp = Blueprint('teclado_routes', __name__, url_prefix='/teclados')
 
-STATUS_VALIDOS = {'livre', 'ocupado', 'sucata', 'inativo'}
+STATUS_VALIDOS = {'livre', 'em_uso', 'sucata', 'sobrando'}
 TIPOS_VALIDOS = {'com_fio', 'bluetooth'}
 
 def validar_status(status):
@@ -29,6 +29,10 @@ def validar_marca_id(marca_id):
     if not db.session.get(Marca, marca_id):
         return None, ({'error': 'Essa marca não existe ou não foi cadastrada.'}, 400)
     return marca_id, None
+
+def _teclado_em_uso(teclado):
+    from equipamentos.maquina.maquina_model import Maquina
+    return Maquina.query.filter_by(teclado_id=teclado.id).first()
 
 @teclado_bp.route('/', methods=['POST'])
 @apenas_ti
@@ -72,7 +76,6 @@ def obter_teclado(id):
     teclado = Teclado.query.get_or_404(id)
     return teclado.to_dict(), 200
 
-
 @teclado_bp.route('/<int:id>', methods=['PATCH'])
 @apenas_ti
 def atualizar_teclado(id):
@@ -98,6 +101,8 @@ def atualizar_teclado(id):
         status, erro = validar_status(dados['status'])
         if erro:
             return erro
+        if status == 'sucata' and _teclado_em_uso(teclado):
+            return {'error': 'Teclado em uso não pode ser marcado como sucata. Desvincule da máquina primeiro.'}, 409
         teclado.status = status
 
     try:
@@ -109,8 +114,7 @@ def atualizar_teclado(id):
         db.session.rollback()
         return {'error': 'Erro ao atualizar o teclado.'}, 500
 
-    return {'mensagem': 'teclado atualizado com sucesso', 'teclado': teclado.to_dict()}, 200
-
+    return {'mensagem': 'Teclado atualizado com sucesso', 'teclado': teclado.to_dict()}, 200
 
 @teclado_bp.route('/<int:id>', methods=['DELETE'])
 @apenas_ti
@@ -127,4 +131,4 @@ def deletar_teclado(id):
         db.session.rollback()
         return {'error': 'Erro ao deletar o teclado.'}, 500
 
-    return {'mensagem': 'teclado deletado com sucesso.'}, 200
+    return {'mensagem': 'Teclado deletado com sucesso.'}, 200

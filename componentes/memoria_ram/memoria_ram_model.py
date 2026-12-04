@@ -1,6 +1,6 @@
 from config import db
 
-STATUS_MEMORIA_RAM = ('em_uso', 'sucata', 'sobrando')
+STATUS_MEMORIA_RAM = ('livre', 'em_uso', 'sucata', 'sobrando')
 
 class MemoriaRam(db.Model):
     __tablename__ = 'memoria_ram'
@@ -10,7 +10,7 @@ class MemoriaRam(db.Model):
     status = db.Column(
         db.Enum(*STATUS_MEMORIA_RAM, name='status_memoria_ram'),
         nullable=False,
-        default='em_uso'
+        default='livre'
     )
 
     tipo_memoria_ram_id = db.Column(db.Integer, db.ForeignKey('tipo_memoria_ram.id'), nullable=False)
@@ -18,7 +18,7 @@ class MemoriaRam(db.Model):
 
     maquina = db.relationship('Maquina', backref='memorias_ram')
 
-    def __init__(self, quantidade, tipo_memoria_ram_id, status='em_uso', maquina_id=None):
+    def __init__(self, quantidade, tipo_memoria_ram_id, status='livre', maquina_id=None):
         self.quantidade = quantidade
         self.tipo_memoria_ram_id = tipo_memoria_ram_id
         self.status = status

@@ -1,5 +1,7 @@
 from config import db
 
+STATUS_TECLADO = ('livre', 'em_uso', 'sucata', 'sobrando')
+
 class Teclado(db.Model):
     __tablename__ = 'teclados'
 
@@ -9,7 +11,7 @@ class Teclado(db.Model):
         nullable=False
     )
     status = db.Column(
-        db.Enum('livre', 'ocupado', 'sucata', 'inativo', name='status_Teclado'),
+        db.Enum(*STATUS_TECLADO, name='status_Teclado'),
         nullable=False,
         default='livre'
     )

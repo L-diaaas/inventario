@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 monitor_bp = Blueprint('monitor_routes', __name__, url_prefix='/monitores')
 
-STATUS_VALIDOS = {'livre', 'ocupado', 'sucata', 'inativo'}
+STATUS_VALIDOS = {'livre', 'em_uso', 'sucata', 'sobrando'}
 
 def validar_status(status):
     if not isinstance(status, str) or status.strip().lower() not in STATUS_VALIDOS:
@@ -21,12 +21,18 @@ def validar_marca_id(marca_id):
         return None, ({'error': 'Essa marca não existe ou não foi cadastrada.'}, 400)
     return marca_id, None
 
+def _monitor_em_uso(monitor):
+    from equipamentos.maquina.maquina_model import Maquina
+    return Maquina.query.filter(
+        (Maquina.monitor_id == monitor.id) | (Maquina.monitor_secundario_id == monitor.id)
+    ).first()
+
 @monitor_bp.route('/', methods=['POST'])
 @apenas_ti
 def adicionar_monitor():
     dados = request.get_json(silent=True) or {}
 
-    polegadas, erro = validar_polegadas(dados.get('polegadas'),dados.get("marca_id"))
+    polegadas, erro = validar_polegadas(dados.get('polegadas'), dados.get('marca_id'))
     if erro:
         return erro
 
@@ -72,22 +78,29 @@ def atualizar_monitor(id):
     if not any(campo in dados for campo in ('polegadas', 'marca_id', 'status')):
         return {'error': 'Nenhum campo para atualizar foi informado.'}, 400
 
-    if 'polegadas' in dados:
-        polegadas, erro = validar_polegadas(dados['polegadas'], dados['marca_id'])
-        if erro:
-            return erro
-        monitor.polegadas = polegadas
-
+    nova_marca_id = monitor.marca_id
     if 'marca_id' in dados:
-        marca_id, erro = validar_marca_id(dados['marca_id'])
+        nova_marca_id, erro = validar_marca_id(dados['marca_id'])
         if erro:
             return erro
-        monitor.marca_id = marca_id
+
+    novas_polegadas = monitor.polegadas
+    if 'polegadas' in dados or 'marca_id' in dados:
+        novas_polegadas, erro = validar_polegadas(
+            dados.get('polegadas', monitor.polegadas), nova_marca_id, id_atual=monitor.id
+        )
+        if erro:
+            return erro
+
+    monitor.polegadas = novas_polegadas
+    monitor.marca_id = nova_marca_id
 
     if 'status' in dados:
         status, erro = validar_status(dados['status'])
         if erro:
             return erro
+        if status == 'sucata' and _monitor_em_uso(monitor):
+            return {'error': 'Monitor em uso não pode ser marcado como sucata. Desvincule da máquina primeiro.'}, 409
         monitor.status = status
 
     try:
