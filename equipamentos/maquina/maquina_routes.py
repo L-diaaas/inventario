@@ -21,7 +21,7 @@ from auditoria.auditoria_helper import registrar_auditoria
 from pessoas.auth.decorators import apenas_ti
 
 from componentes.status_helper import (
-    propagar_maquina_em_sucata, propagar_maquina_em_uso,
+    propagar_maquina_nao_em_uso, propagar_maquina_em_uso,
     desalocar_tudo_da_maquina, sincronizar_componentes,
 )
 
@@ -168,7 +168,7 @@ def _aplicar_perifericos(maquina, novos):
         if novo_id:
             novo = db.session.get(modelo, novo_id)
             if novo and novo.status in ('livre', 'sobrando'):
-                novo.status = 'em_uso'
+                novo.status = 'em_uso' if maquina.status == 'em_uso' else 'livre'
 
 
 # ────────────────────────────────────────────────────────────
@@ -404,10 +404,10 @@ def atualizar_maquina(id):
         _aplicar_componentes(maquina, mems_ids, arms_ids, procs_ids)
 
         # Propagação de status da máquina (por último, sobrescreve conforme regra)
-        if novo_status == 'sucata' and status_antigo != 'sucata':
-            propagar_maquina_em_sucata(maquina)
-        elif status_antigo == 'sucata' and novo_status == 'em_uso':
+        if novo_status == 'em_uso' and status_antigo != 'em_uso':
             propagar_maquina_em_uso(maquina)
+        elif novo_status != 'em_uso' and status_antigo == 'em_uso':
+            propagar_maquina_nao_em_uso(maquina)
 
         db.session.commit()
     except IntegrityError:

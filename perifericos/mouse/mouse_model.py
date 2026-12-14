@@ -11,7 +11,7 @@ class Mouse(db.Model):
         nullable=False
     )
     status = db.Column(
-        db.Enum(*STATUS_MOUSE, name='status_mouse'),   # ✅ * no lugar de +
+        db.Enum(*STATUS_MOUSE, name='status_mouse'),
         nullable=False,
         default='livre'
     )

@@ -3,6 +3,7 @@ from config import db
 from perifericos.mouse.mouse_model import Mouse
 from catalogos.marca.marca_model import Marca
 from pessoas.auth.decorators import apenas_ti
+from componentes.status_helper import marcar_sucata_periferico
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 mouse_bp = Blueprint('mouse_routes', __name__, url_prefix='/mouses')
@@ -101,9 +102,14 @@ def atualizar_mouse(id):
         status, erro = validar_status(dados['status'])
         if erro:
             return erro
-        if status == 'sucata' and _mouse_em_uso(mouse):
-            return {'error': 'Mouse em uso não pode ser marcado como sucata. Desvincule da máquina primeiro.'}, 409
-        mouse.status = status
+        if status == 'sucata':
+            maquina = _mouse_em_uso(mouse)
+            if maquina:
+                marcar_sucata_periferico(maquina, mouse)
+            else:
+                mouse.status = 'sucata'
+        else:
+            mouse.status = status
 
     try:
         db.session.commit()

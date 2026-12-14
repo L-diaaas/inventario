@@ -3,6 +3,7 @@ from config import db
 from perifericos.monitor.monitor_model import Monitor, validar_polegadas
 from pessoas.auth.decorators import apenas_ti
 from catalogos.marca.marca_model import Marca
+from componentes.status_helper import marcar_sucata_periferico
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 monitor_bp = Blueprint('monitor_routes', __name__, url_prefix='/monitores')
@@ -99,15 +100,19 @@ def atualizar_monitor(id):
         status, erro = validar_status(dados['status'])
         if erro:
             return erro
-        if status == 'sucata' and _monitor_em_uso(monitor):
-            return {'error': 'Monitor em uso não pode ser marcado como sucata. Desvincule da máquina primeiro.'}, 409
-        monitor.status = status
+        if status == 'sucata':
+            maquina = _monitor_em_uso(monitor)
+            if maquina:
+                marcar_sucata_periferico(maquina, monitor)
+            else:
+                monitor.status = 'sucata'
+        else:
+            monitor.status = status
 
     try:
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        return {'error': 'Não foi possível atualizar o monitor. Verifique os dados informados.'}, 409
     except SQLAlchemyError:
         db.session.rollback()
         return {'error': 'Erro ao atualizar o monitor.'}, 500

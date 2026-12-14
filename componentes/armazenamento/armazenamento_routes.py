@@ -79,7 +79,10 @@ def atualizar_armazenamento(id):
         else:
             armazenamento.status = status
             if armazenamento.maquina_id and armazenamento.status in ('livre', 'sobrando'):
-                armazenamento.status = 'em_uso'
+                from equipamentos.maquina.maquina_model import Maquina
+                maquina = db.session.get(Maquina, armazenamento.maquina_id)
+                if maquina and maquina.status == 'em_uso':
+                    armazenamento.status = 'em_uso'
 
     try:
         db.session.commit()

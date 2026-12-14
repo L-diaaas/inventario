@@ -90,11 +90,14 @@ def atualizar_headset(id):
         if erro:
             return erro
         if status == 'sucata':
-            marcar_sucata_manual(headset)   # ✅ desaloca
+            marcar_sucata_manual(headset)
         else:
             headset.status = status
             if headset.maquina_id and headset.status in ('livre', 'sobrando'):
-                headset.status = 'em_uso'
+                from equipamentos.maquina.maquina_model import Maquina
+                maquina = db.session.get(Maquina, headset.maquina_id)
+                if maquina and maquina.status == 'em_uso':
+                    headset.status = 'em_uso'
 
     try:
         db.session.commit()

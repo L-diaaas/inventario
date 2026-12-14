@@ -36,7 +36,6 @@ def validar_maquina_id_e_slots(maquina_id, id_ram_atual=None):
     if not maquina:
         return None, ({'error': f'Não existe máquina com o id {maquina_id}.'}, 400)
 
-    # Bloqueia realocação de RAM em sucata
     if id_ram_atual:
         ram_atual = db.session.get(MemoriaRam, id_ram_atual)
         if ram_atual and ram_atual.status == 'sucata':
@@ -67,7 +66,7 @@ def adicionar_memoria_ram():
     if erro:
         return erro
 
-    status, erro = validar_status(dados.get('status', 'livre'))   # ✅ livre
+    status, erro = validar_status(dados.get('status', 'livre'))
     if erro:
         return erro
 
@@ -75,9 +74,13 @@ def adicionar_memoria_ram():
     if erro:
         return erro
 
-    # Se já vem alocada, força em_uso
     if maquina_id and status in ('livre', 'sobrando'):
         status = 'em_uso'
+
+    if maquina_id and status in ('livre', 'sobrando'):
+        maquina = db.session.get(Maquina, maquina_id)
+        if maquina and maquina.status == 'em_uso':
+            status = 'em_uso'
 
     try:
         nova = MemoriaRam(quantidade=quantidade, tipo_memoria_ram_id=tipo_id, status=status, maquina_id=maquina_id)
@@ -130,18 +133,26 @@ def atualizar_memoria_ram(id):
         if erro:
             return erro
         memoria.maquina_id = maquina_id
+        if maquina_id and memoria.status in ('livre', 'sobrando'):
+            maquina = db.session.get(Maquina, maquina_id)
+            if maquina and maquina.status == 'em_uso':
+                memoria.status = 'em_uso'
+            else:
+                memoria.status = 'livre'
 
     if 'status' in dados:
         status, erro = validar_status(dados['status'])
         if erro:
             return erro
         if status == 'sucata':
-            marcar_sucata_manual(memoria)   # ✅ desaloca + sucata
+            marcar_sucata_manual(memoria)
         else:
             memoria.status = status
-            # Se alocada e status voltou para livre/sobrando, força em_uso
             if memoria.maquina_id and memoria.status in ('livre', 'sobrando'):
-                memoria.status = 'em_uso'
+                from equipamentos.maquina.maquina_model import Maquina
+                maquina = db.session.get(Maquina, memoria.maquina_id)
+                if maquina and maquina.status == 'em_uso':
+                    memoria.status = 'em_uso'
 
     try:
         db.session.commit()

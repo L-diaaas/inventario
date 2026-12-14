@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from config import db
 
-STATUS_MAQUINA = ('em_uso', 'sucata', 'sobrando')
+STATUS_MAQUINA = ('em_uso', 'sucata', 'sobrando', 'inativo')
 
 class Maquina(db.Model):
     __tablename__ = 'maquinas'
@@ -81,7 +81,6 @@ class Maquina(db.Model):
         arms = Armazenamento.query.filter_by(maquina_id=self.id).all()
         headsets = Headset.query.filter_by(maquina_id=self.id).all()
 
-        # Localização derivada da Mesa
         localizacao = None
         mesa_dict = None
         if self.mesa:
@@ -161,7 +160,6 @@ def _modelo_dict(modelo):
         'marca': {'id': modelo.marca.id, 'nome': modelo.marca.nome} if modelo.marca else None,
     }
 
-
 def _monitor_dict(monitor):
     if not monitor:
         return None
@@ -175,7 +173,6 @@ def _monitor_dict(monitor):
         'status': monitor.status,
     }
 
-
 def _teclado_mouse_dict(item):
     if not item:
         return None
@@ -187,7 +184,6 @@ def _teclado_mouse_dict(item):
         'marca': marca,
         'status': item.status,
     }
-
 
 def _validar_texto_unico(valor, coluna, rotulo, minimo, maximo, id_atual):
     if not isinstance(valor, str) or not valor.strip():

@@ -6,7 +6,6 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 lembrete_bp = Blueprint('lembrete_routes', __name__, url_prefix='/lembretes')
 
-
 @lembrete_bp.route('/', methods=['GET'])
 @apenas_ti
 def listar_lembretes():
@@ -15,7 +14,6 @@ def listar_lembretes():
         Lembrete.criado_em.desc(),
     ).all()
     return [l.to_dict() for l in lembretes], 200
-
 
 @lembrete_bp.route('/', methods=['POST'])
 @apenas_ti
@@ -45,7 +43,6 @@ def adicionar_lembrete():
 
     return {'mensagem': 'Lembrete criado', 'lembrete': novo.to_dict()}, 201
 
-
 @lembrete_bp.route('/<int:id>', methods=['PATCH'])
 @apenas_ti
 def atualizar_lembrete(id):
@@ -71,7 +68,6 @@ def atualizar_lembrete(id):
         return {'error': 'Erro ao atualizar.'}, 500
 
     return {'mensagem': 'Lembrete atualizado', 'lembrete': lembrete.to_dict()}, 200
-
 
 @lembrete_bp.route('/<int:id>', methods=['DELETE'])
 @apenas_ti

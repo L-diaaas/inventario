@@ -3,6 +3,7 @@ from config import db
 from perifericos.teclado.teclado_model import Teclado
 from catalogos.marca.marca_model import Marca
 from pessoas.auth.decorators import apenas_ti
+from componentes.status_helper import marcar_sucata_periferico
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 teclado_bp = Blueprint('teclado_routes', __name__, url_prefix='/teclados')
@@ -101,9 +102,14 @@ def atualizar_teclado(id):
         status, erro = validar_status(dados['status'])
         if erro:
             return erro
-        if status == 'sucata' and _teclado_em_uso(teclado):
-            return {'error': 'Teclado em uso não pode ser marcado como sucata. Desvincule da máquina primeiro.'}, 409
-        teclado.status = status
+        if status == 'sucata':
+            maquina = _teclado_em_uso(teclado)
+            if maquina:
+                marcar_sucata_periferico(maquina, teclado)
+            else:
+                teclado.status = 'sucata'
+        else:
+            teclado.status = status
 
     try:
         db.session.commit()

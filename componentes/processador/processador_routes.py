@@ -97,7 +97,10 @@ def atualizar_processador(id):
         else:
             processador.status = status
             if processador.maquina_id and processador.status in ('livre', 'sobrando'):
-                processador.status = 'em_uso'
+                from equipamentos.maquina.maquina_model import Maquina
+                maquina = db.session.get(Maquina, processador.maquina_id)
+                if maquina and maquina.status == 'em_uso':
+                    processador.status = 'em_uso'
 
     try:
         db.session.commit()

@@ -1,20 +1,3 @@
-"""Helpers centralizados de transição de status de componentes.
-
-Regras:
-- Componente novo: 'livre'
-- Alocado: 'em_uso' (a partir de livre/sobrando)
-- Desalocado: 'livre' (exceto se for 'sucata')
-- Sucata manual: desaloca + 'sucata'
-- Componente 'sucata' nunca realoca
-- Máquina vira sucata:
-    * internos (RAM/Proc/Arm/Headset): continuam alocados, status -> 'livre'
-    * periféricos (Monitor/Mouse/Teclado): desalocam, status -> 'livre'
-- Máquina volta de sucata para em_uso:
-    * internos que ficaram 'livre' por causa da sucata -> 'em_uso'
-    * periféricos NÃO voltam (TI realoca manualmente)
-- Máquina deletada: desaloca todos -> 'livre'
-"""
-
 from config import db
 
 
@@ -34,23 +17,31 @@ def _internos(maquina):
 
 
 # ── Periféricos (FK fica em Maquina) ─────────────────────────────
+PERIFERICOS_REL = ('monitor', 'monitor_secundario', 'teclado', 'mouse')
+
+
 def _perifericos(maquina):
     itens = []
-    for rel in ('monitor', 'monitor_secundario', 'teclado', 'mouse'):
+    for rel in PERIFERICOS_REL:
         item = getattr(maquina, rel, None)
         if item:
             itens.append(item)
     return itens
 
 
+def _soltar_periferico_da_maquina(maquina, periferico):
+    for rel in PERIFERICOS_REL:
+        if getattr(maquina, rel, None) is periferico:
+            setattr(maquina, rel + '_id', None)
+
+
 # ── Transições unitárias ─────────────────────────────────────────
-def alocar(componente, maquina_id):
-    """Aloca um componente livre/sobrando à máquina."""
+def alocar(componente, maquina_id, maquina_status='em_uso'):
+    """Aloca componente a uma máquina. Status deriva do status da máquina."""
     if componente.status == 'sucata':
-        return  # nunca realoca sucata
+        return
     componente.maquina_id = maquina_id
-    if componente.status in ('livre', 'sobrando'):
-        componente.status = 'em_uso'
+    componente.status = 'em_uso' if maquina_status == 'em_uso' else 'livre'
 
 
 def desalocar(componente):
@@ -67,39 +58,44 @@ def marcar_sucata_manual(componente):
     componente.status = 'sucata'
 
 
+def marcar_sucata_periferico(maquina, periferico):
+    """Sucata manual de periférico: solta a FK na máquina e trava como sucata."""
+    if periferico.status == 'sucata':
+        return
+    _soltar_periferico_da_maquina(maquina, periferico)
+    periferico.status = 'sucata'
+
+
 # ── Transições em massa (por máquina) ────────────────────────────
-def propagar_maquina_em_sucata(maquina):
-    """Chamado quando a máquina vira sucata."""
-    # Internos continuam alocados, mas viram 'livre'
+
+def propagar_maquina_em_uso(maquina):
+    """Máquina entrou em em_uso: tudo alocado (não-sucata) vira em_uso."""
+    for comp in _internos(maquina):
+        if comp.status != 'sucata':
+            comp.status = 'em_uso'
+    for per in _perifericos(maquina):
+        if per.status != 'sucata':
+            per.status = 'em_uso'
+
+
+def propagar_maquina_nao_em_uso(maquina):
+    """Máquina saiu de em_uso (sobrando/sucata/inativo): tudo alocado
+    fica livre, mas a FK é preservada."""
     for comp in _internos(maquina):
         if comp.status != 'sucata':
             comp.status = 'livre'
-
-    # Periféricos desalocam e viram 'livre'
     for per in _perifericos(maquina):
         if per.status != 'sucata':
             per.status = 'livre'
-        # Solta a FK na máquina
-        for rel in ('monitor', 'monitor_secundario', 'teclado', 'mouse'):
-            if getattr(maquina, rel, None) is per:
-                setattr(maquina, rel + '_id', None)
-
-
-def propagar_maquina_em_uso(maquina):
-    """Chamado quando a máquina volta de sucata para em_uso."""
-    # Só internos que ficaram 'livre' voltam para 'em_uso'
-    for comp in _internos(maquina):
-        if comp.status == 'livre':
-            comp.status = 'em_uso'
-    # Periféricos NÃO voltam — precisam ser realocados manualmente
 
 
 def desalocar_tudo_da_maquina(maquina):
-    """Chamado antes de deletar a máquina."""
+    """Chamado antes de deletar a máquina: solta tudo."""
     for comp in _internos(maquina):
         desalocar(comp)
     for per in _perifericos(maquina):
         desalocar(per)
+        _soltar_periferico_da_maquina(maquina, per)
 
 
 # ── Sincronização de listas (RAM/Arm/Proc) ───────────────────────
@@ -107,6 +103,7 @@ def sincronizar_componentes(maquina, modelo, ids_alvo):
     """Sincroniza uma categoria de componentes alocados à máquina.
 
     ids_alvo: lista de IDs desejados (ou None para não mexer).
+    Status resultante depende do status da máquina.
     """
     if ids_alvo is None:
         return
@@ -120,4 +117,4 @@ def sincronizar_componentes(maquina, modelo, ids_alvo):
 
     # Aloca os novos
     for comp in modelo.query.filter(modelo.id.in_(ids_alvo)).all():
-        alocar(comp, maquina.id)
+        alocar(comp, maquina.id, maquina_status=maquina.status)
