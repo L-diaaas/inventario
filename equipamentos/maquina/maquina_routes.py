@@ -83,7 +83,6 @@ def validar_chave_estrangeira(campo, valor):
 
     return valor, None
 
-
 def validar_mesa_id(mesa_id, maquina_id=None):
     if mesa_id is None or mesa_id == '':
         return None, None
@@ -97,7 +96,6 @@ def validar_mesa_id(mesa_id, maquina_id=None):
     if mesa.maquina_id and (maquina_id is None or mesa.maquina_id != maquina_id):
         return None, ({'error': f'A mesa "{mesa.nome}" já está ocupada por outra máquina.'}, 409)
     return mesa, None
-
 
 def validar_equipamentos(final, campos_a_checar, id_atual=None):
     if final['monitor_secundario_id'] and not final['monitor_id']:
@@ -124,12 +122,10 @@ def validar_equipamentos(final, campos_a_checar, id_atual=None):
 
     return None
 
-
 def _aplicar_mesa(maquina, mesa):
     Mesa.query.filter_by(maquina_id=maquina.id).update({'maquina_id': None})
     if mesa:
         mesa.maquina_id = maquina.id
-
 
 # ────────────────────────────────────────────────────────────
 #  Periféricos (FK em Máquina)
@@ -142,7 +138,6 @@ PERIFERICOS_FK = {
     'mouse_id':              ('mouse',              Mouse),
 }
 
-
 def _aplicar_perifericos(maquina, novos):
     """Sincroniza status dos periféricos ao trocar as FKs na Máquina."""
     for campo, (rel, modelo) in PERIFERICOS_FK.items():
@@ -151,25 +146,21 @@ def _aplicar_perifericos(maquina, novos):
         antigo = getattr(maquina, rel)
         novo_id = novos[campo]
 
-        # Solta o antigo, se mudou e não está no outro slot de monitor
         if antigo and (novo_id is None or antigo.id != novo_id):
             ainda_em_uso_no_outro_slot = False
             if rel in ('monitor', 'monitor_secundario'):
                 outro_rel = 'monitor_secundario' if rel == 'monitor' else 'monitor'
                 outro = getattr(maquina, outro_rel)
-                # considera o estado APÓS aplicar novos (outro slot pode ter mudado também)
                 outro_id_final = novos.get(f'{outro_rel}_id', outro.id if outro else None)
                 ainda_em_uso_no_outro_slot = (outro_id_final == antigo.id)
 
             if antigo.status != 'sucata' and not ainda_em_uso_no_outro_slot:
                 antigo.status = 'livre'
 
-        # Aloca o novo
         if novo_id:
             novo = db.session.get(modelo, novo_id)
             if novo and novo.status in ('livre', 'sobrando'):
                 novo.status = 'em_uso' if maquina.status == 'em_uso' else 'livre'
-
 
 # ────────────────────────────────────────────────────────────
 #  Componentes internos (FK no componente)
@@ -180,7 +171,6 @@ COMPONENTES_MAP = {
     'armazenamentos_ids': Armazenamento,
     'processadores_ids':  Processador,
 }
-
 
 def _validar_ids_componentes(campo, ids):
     """Valida lista de IDs. Retorna (lista_normalizada, erro)."""
@@ -200,17 +190,11 @@ def _validar_ids_componentes(campo, ids):
         ids_int.append(v)
     return ids_int, None
 
-
 def _aplicar_componentes(maquina, memorias_ids, armazenamentos_ids, processadores_ids):
     """Sincroniza listas de componentes internos alocados à máquina."""
     sincronizar_componentes(maquina, MemoriaRam, memorias_ids)
     sincronizar_componentes(maquina, Armazenamento, armazenamentos_ids)
     sincronizar_componentes(maquina, Processador, processadores_ids)
-
-
-# ────────────────────────────────────────────────────────────
-#  Endpoints
-# ────────────────────────────────────────────────────────────
 
 @maquina_bp.route('/', methods=['POST'])
 @apenas_ti
@@ -290,7 +274,6 @@ def adicionar_maquina():
 
     return {'mensagem': 'Nova máquina cadastrada com sucesso', 'maquina': nova.to_dict()}, 201
 
-
 @maquina_bp.route('/', methods=['GET'])
 @apenas_ti
 def listar_maquinas():
@@ -311,13 +294,11 @@ def listar_maquinas():
     maquinas = query.order_by(Maquina.nome).all()
     return [m.to_dict() for m in maquinas], 200
 
-
 @maquina_bp.route('/<int:id>', methods=['GET'])
 @apenas_ti
 def obter_maquina(id):
     maquina = db.get_or_404(Maquina, id)
     return maquina.to_dict(), 200
-
 
 @maquina_bp.route('/<int:id>', methods=['PATCH'])
 @apenas_ti
@@ -386,7 +367,6 @@ def atualizar_maquina(id):
     procs_ids, erro = _validar_ids_componentes('processadores_ids', procs_ids)
     if erro: return erro
 
-    # Guarda status antigo ANTES do setattr
     status_antigo = maquina.status
     novo_status = novos.get('status', status_antigo)
 
@@ -397,13 +377,10 @@ def atualizar_maquina(id):
         if mesa_enviada:
             _aplicar_mesa(maquina, mesa)
 
-        # Periféricos primeiro (solta antigos / aloca novos)
         _aplicar_perifericos(maquina, {c: novos[c] for c in PERIFERICOS_FK if c in novos})
 
-        # Componentes internos
         _aplicar_componentes(maquina, mems_ids, arms_ids, procs_ids)
 
-        # Propagação de status da máquina (por último, sobrescreve conforme regra)
         if novo_status == 'em_uso' and status_antigo != 'em_uso':
             propagar_maquina_em_uso(maquina)
         elif novo_status != 'em_uso' and status_antigo == 'em_uso':
@@ -425,7 +402,6 @@ def atualizar_maquina(id):
     )
 
     return {'mensagem': 'Máquina atualizada com sucesso', 'maquina': maquina.to_dict()}, 200
-
 
 @maquina_bp.route('/<int:id>', methods=['DELETE'])
 @apenas_ti

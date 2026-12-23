@@ -4,6 +4,7 @@ from componentes.armazenamento.armazenamento_model import Armazenamento, validar
 from pessoas.auth.decorators import apenas_ti
 from componentes.status_helper import marcar_sucata_manual
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from auditoria.auditoria_helper import registrar_auditoria
 
 armazenamento_bp = Blueprint('armazenamento_routes', __name__, url_prefix='/armazenamentos')
 
@@ -26,7 +27,7 @@ def adicionar_armazenamento():
     if erro:
         return erro
 
-    status, erro = validar_status(dados.get('status', 'livre'))   # ✅ livre
+    status, erro = validar_status(dados.get('status', 'livre'))
     if erro:
         return erro
 
@@ -40,6 +41,13 @@ def adicionar_armazenamento():
     except SQLAlchemyError:
         db.session.rollback()
         return {'error': 'Erro ao cadastrar o armazenamento.'}, 500
+
+    registrar_auditoria(
+        acao = "criou",
+        entidade = "armazenamento",
+        entidade_id = novo.id,
+        descricao = f"Criou o armazenamento {novo.quantidade}"
+    )
 
     return {'mensagem': 'Novo armazenamento cadastrado com sucesso', 'armazenamento': novo.to_dict()}, 201
 
@@ -75,7 +83,7 @@ def atualizar_armazenamento(id):
         if erro:
             return erro
         if status == 'sucata':
-            marcar_sucata_manual(armazenamento)   # ✅ desaloca
+            marcar_sucata_manual(armazenamento)
         else:
             armazenamento.status = status
             if armazenamento.maquina_id and armazenamento.status in ('livre', 'sobrando'):
@@ -93,6 +101,13 @@ def atualizar_armazenamento(id):
         db.session.rollback()
         return {'error': 'Erro ao atualizar o armazenamento.'}, 500
 
+    registrar_auditoria(
+        acao = "atualizou",
+        entidade = "armazenamento",
+        entidade_id = armazenamento.id,
+        descricao = f"Atualizou o armazenamento {armazenamento.quantidade}"
+    )
+
     return {'mensagem': 'Armazenamento atualizado com sucesso', 'armazenamento': armazenamento.to_dict()}, 200
 
 @armazenamento_bp.route('/<int:id>', methods=['DELETE'])
@@ -109,5 +124,12 @@ def deletar_armazenamento(id):
     except SQLAlchemyError:
         db.session.rollback()
         return {'error': 'Erro ao deletar o armazenamento.'}, 500
+
+    registrar_auditoria(
+        acao = "deletou",
+        entidade = "armazenamento",
+        entidade_id = armazenamento.id,
+        descricao = f"Deletou o armazenamento {armazenamento.quantidade}"
+    )
 
     return {'mensagem': 'Armazenamento deletado com sucesso.'}, 200

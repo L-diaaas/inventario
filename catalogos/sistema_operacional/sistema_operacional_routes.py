@@ -3,6 +3,7 @@ from .sistema_operacional_model import SistemaOperacional, validar_versao
 from pessoas.auth.decorators import apenas_ti
 from config import db
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from auditoria.auditoria_helper import registrar_auditoria
 
 sistema_operacional_bp = Blueprint('sistema_operacional_routes', __name__, url_prefix='/sistemas-operacionais')
 
@@ -22,6 +23,13 @@ def adicionar_sistema_operacional():
     except IntegrityError:
         db.session.rollback()
         return {'error': 'Essa versão de Sistema Operacional já está cadastrada.'}, 409
+
+    registrar_auditoria(
+        acao = "criou",
+        entidade = "sistema_operacional",
+        entidade_id = nova_versao.id,
+        descricao = f"Criou o sistema operacional {nova_versao.versao}"
+    )
 
     return {'mensagem': 'Nova versão adicionada com sucesso', 'versao': nova_versao.to_dict()}, 201
 
@@ -61,6 +69,13 @@ def atualizar_sistema_operacional(id):
         db.session.rollback()
         return {'error': 'Erro ao atualizar a versão do Sistema Operacional.'}, 500
 
+    registrar_auditoria(
+        acao = "atualizou",
+        entidade = "sistema_operacional",
+        entidade_id = sistema_operacional.id,
+        descricao = f"Atualizou o sistema operacional {sistema_operacional.versao}",
+    )
+
     return {'mensagem': 'Versão atualizada com sucesso', 'versao': sistema_operacional.to_dict()}, 200
 
 @sistema_operacional_bp.route('/<int:id>', methods=['DELETE'])
@@ -77,5 +92,12 @@ def deletar_sistema_operacional(id):
     except SQLAlchemyError:
         db.session.rollback()
         return {'error': 'Erro ao deletar a versão do Sistema Operacional.'}, 500
+
+    registrar_auditoria(
+        acao = "deletou",
+        entidade = "sistema_operacional",
+        entidade_id = sistema_operacional.id,
+        descricao = f"Deletou o sistema operacional '{sistema_operacional.versao}'",
+    )
 
     return {'mensagem': 'Versão do Sistema Operacional deletada com sucesso.'}, 200

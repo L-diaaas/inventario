@@ -10,6 +10,7 @@ from especificacoes.modelo_nobreak.modelo_nobreak_model import ModeloNobreak
 from especificacoes.voltagem.voltagem_model import Voltagem
 from especificacoes.qtd_tomadas.qtd_tomadas_model import QuantidadeTomadas
 from especificacoes.tipo_tomada.tipo_tomada_model import TipoTomada
+from auditoria.auditoria_helper import registrar_auditoria
 from pessoas.auth.decorators import apenas_ti
 from seguranca import detectar_tipo_imagem
 
@@ -120,6 +121,13 @@ def adicionar_nobreak():
         remover_foto(nome_foto)
         return {'error': 'Erro ao cadastrar o nobreak.'}, 500
 
+    registrar_auditoria(
+        acao='criou',
+        entidade='nobreak',
+        entidade_id=novo.id,
+        descricao=f'Criou o nobreak "{novo.nome}"',
+    )
+
     return {'mensagem': 'Novo nobreak cadastrado com sucesso', 'nobreak': novo.to_dict()}, 201
 
 @nobreak_bp.route('/', methods=['GET'])
@@ -214,6 +222,13 @@ def atualizar_nobreak(id):
     if foto_nova or remover:
         remover_foto(foto_antiga)
 
+    registrar_auditoria(
+        acao='atualizou',
+        entidade='nobreak',
+        entidade_id=nobreak.id,
+        descricao=f'Atualizou o nobreak "{nobreak.codigo}"',
+    )
+
     return {'mensagem': 'Nobreak atualizado com sucesso', 'nobreak': nobreak.to_dict()}, 200
 
 @nobreak_bp.route('/<int:id>', methods=['DELETE'])
@@ -233,4 +248,12 @@ def deletar_nobreak(id):
         return {'error': 'Erro ao deletar o nobreak.'}, 500
 
     remover_foto(foto)
+
+    registrar_auditoria(
+        acao='deletou',
+        entidade='nobreak',
+        entidade_id=nobreak.id,
+        descricao=f'Deletou o nobreak "{nobreak.codigo}"',
+    )
+
     return {'mensagem': 'Nobreak deletado com sucesso.'}, 200

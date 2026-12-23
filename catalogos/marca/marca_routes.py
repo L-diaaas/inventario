@@ -3,6 +3,7 @@ from catalogos.marca.marca_model import Marca, validar_nome
 from pessoas.auth.decorators import apenas_ti
 from config import db
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from auditoria.auditoria_helper import registrar_auditoria
 
 marca_bp = Blueprint('marca_routes', __name__, url_prefix='/marcas')
 
@@ -22,6 +23,13 @@ def adicionar_marca():
     except IntegrityError:
         db.session.rollback()
         return {'error': 'Já existe uma marca com esse nome.'}, 409
+
+    registrar_auditoria(
+        acao = "criou",
+        entidade = "marca",
+        entidade_id = nova_marca.id,
+        descricao = f"Criou a marca {nova_marca.nome}"
+    )
 
     return {'mensagem': 'Marca cadastrada com sucesso', 'marca': nova_marca.to_dict()}, 201
 
@@ -61,6 +69,13 @@ def atualizar_marca(id):
         db.session.rollback()
         return {'error': 'Erro ao atualizar a marca.'}, 500
 
+    registrar_auditoria(
+        acao = "atualizou",
+        entidade = "marca",
+        entidade_id = marca.id,
+        descricao = f"Atualizou a marca {marca.nome}"
+    )
+
     return {'mensagem': 'Marca atualizada com sucesso', 'marca': marca.to_dict()}, 200
 
 @marca_bp.route('/<int:id>', methods=['DELETE'])
@@ -77,5 +92,12 @@ def deletar_marca(id):
     except SQLAlchemyError:
         db.session.rollback()
         return {'error': 'Erro ao deletar a marca.'}, 500
+
+    registrar_auditoria(
+        acao = "deletou",
+        entidade = "marca",
+        entidade_id = marca.id,
+        descricao = f"Deletou a marca {marca.nome}"
+    )
 
     return {'mensagem': 'Marca deletada com sucesso.'}, 200

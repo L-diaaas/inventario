@@ -4,6 +4,7 @@ from especificacoes.modelo_maquina.modelo_maquina_model import ModeloMaquina, va
 from pessoas.auth.decorators import apenas_ti
 from catalogos.marca.marca_model import Marca
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from auditoria.auditoria_helper import registrar_auditoria
 
 modelo_maquina_bp = Blueprint('modelo_maquina_routes', __name__, url_prefix='/modelos-maquinas')
 
@@ -47,6 +48,13 @@ def adicionar_modelo_maquina():
     except IntegrityError:
         db.session.rollback()
         return {'error': 'Esse modelo de máquina já existe.'}, 409
+
+    registrar_auditoria(
+        acao = "criou",
+        entidade = "modelo máquina",
+        entidade_id = novo_modelo_maquina.id,
+        descricao = f"Adicionou um modelo de máquina: {novo_modelo_maquina.nome}"
+    )
 
     return {'mensagem': 'Novo modelo de máquina cadastrado com sucesso', 'modelo_maquina': novo_modelo_maquina.to_dict()}, 201
 
@@ -98,6 +106,13 @@ def atualizar_modelo_maquina(id):
         db.session.rollback()
         return {'error': 'Erro ao atualizar a modelo de máquina.'}, 500
 
+    registrar_auditoria(
+        acao = "atualizou",
+        entidade = "modelo de maquina",
+        entidade_id = modelo.id,
+        descricao = f"Atualizou o modelo de máquina: {modelo.nome}"
+    )
+
     return {'mensagem': 'Modelo de máquina atualizada com sucesso', 'modelo_maquina': modelo.to_dict()}, 200
 
 @modelo_maquina_bp.route('/<int:id>', methods=['DELETE'])
@@ -114,5 +129,12 @@ def deletar_modelo_maquina(id):
     except SQLAlchemyError:
         db.session.rollback()
         return {'error': 'Erro ao deletar o modelo de máquina.'}, 500
+
+    registrar_auditoria(
+        acao = "deletou",
+        entidade = "modelo de maquina",
+        entidade_id = modelo.id,
+        descricao = f"Deletou o modelo de máquina: {modelo.nome}"
+    )
 
     return {'mensagem': 'Modelo de máquina deletada com sucesso.'}, 200

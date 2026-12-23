@@ -5,6 +5,7 @@ from pessoas.auth.decorators import apenas_ti
 from catalogos.marca.marca_model import Marca
 from componentes.status_helper import marcar_sucata_manual
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from auditoria.auditoria_helper import registrar_auditoria
 
 processador_bp = Blueprint('processador_routes', __name__, url_prefix='/processadores')
 
@@ -38,7 +39,7 @@ def adicionar_processador():
     if erro:
         return erro
 
-    status, erro = validar_status(dados.get('status', 'livre'))   # ✅ livre
+    status, erro = validar_status(dados.get('status', 'livre'))
     if erro:
         return erro
 
@@ -52,6 +53,13 @@ def adicionar_processador():
     except SQLAlchemyError:
         db.session.rollback()
         return {'error': 'Erro ao cadastrar o processador.'}, 500
+
+    registrar_auditoria(
+        acao = "criou",
+        entidade = "processador",
+        entidade_id = novo_processador.id,
+        descricao = f"Adicionou um novo processador {novo_processador.modelo}"
+    )
 
     return {'mensagem': 'Novo processador cadastrado com sucesso', 'processador': novo_processador.to_dict()}, 201
 
@@ -93,7 +101,7 @@ def atualizar_processador(id):
         if erro:
             return erro
         if status == 'sucata':
-            marcar_sucata_manual(processador)   # ✅ desaloca
+            marcar_sucata_manual(processador)
         else:
             processador.status = status
             if processador.maquina_id and processador.status in ('livre', 'sobrando'):
@@ -111,6 +119,13 @@ def atualizar_processador(id):
         db.session.rollback()
         return {'error': 'Erro ao atualizar o processador.'}, 500
 
+    registrar_auditoria (
+        acao = "atualizou",
+        entidade = "processador",
+        entidade_id = processador.id,
+        descricao = f"Atualizou o processador {processador.modelo}"
+    )
+
     return {'mensagem': 'Processador atualizado com sucesso', 'processador': processador.to_dict()}, 200
 
 @processador_bp.route('/<int:id>', methods=['DELETE'])
@@ -127,5 +142,12 @@ def deletar_processador(id):
     except SQLAlchemyError:
         db.session.rollback()
         return {'error': 'Erro ao deletar o processador.'}, 500
+
+    registrar_auditoria(
+        acao = "deletou",
+        entidade = "processador",
+        entidade_id = processador.id,
+        descricao = f"Deletou o processador {processador.modelo}"
+    )
 
     return {'mensagem': 'Processador deletado com sucesso.'}, 200

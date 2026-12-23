@@ -30,7 +30,6 @@ class Maquina(db.Model):
     teclado_id = db.Column(db.Integer, db.ForeignKey('teclados.id'), nullable=True)
     mouse_id = db.Column(db.Integer, db.ForeignKey('mouses.id'), nullable=True)
 
-    # Relações
     modelo = db.relationship('ModeloMaquina')
     colaborador = db.relationship('Colaboradores')
     nobreak = db.relationship('Nobreak')
@@ -40,7 +39,6 @@ class Maquina(db.Model):
     teclado = db.relationship('Teclado')
     mouse = db.relationship('Mouse')
 
-    # Relação inversa com Mesa (a FK fica em Mesa.maquina_id)
     mesa = db.relationship('Mesa', back_populates='maquina', uselist=False)
 
     def __init__(self, nome, s_tag, modelo_id, status='em_uso', internet=True,
@@ -140,15 +138,12 @@ class Maquina(db.Model):
             'armazenamentos': [a.to_dict() for a in arms],
             'memorias_ram': [r.to_dict() for r in rams],
             'headsets': [h.to_dict() for h in headsets],
-            # Mesa / localização
             'mesa': mesa_dict,
             'localizacao': localizacao,
         }
 
-
 def _iso(data):
     return data.isoformat() if data else None
-
 
 def _modelo_dict(modelo):
     if not modelo:

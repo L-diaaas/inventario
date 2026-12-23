@@ -6,6 +6,7 @@ from pessoas.auth.decorators import apenas_ti
 from catalogos.tipo_memoria_ram.tipo_memoria_ram_model import TipoMemoria
 from componentes.status_helper import marcar_sucata_manual
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from auditoria.auditoria_helper import registrar_auditoria
 
 memoria_ram_bp = Blueprint('memoria_ram_routes', __name__, url_prefix='/memorias-ram')
 
@@ -93,6 +94,13 @@ def adicionar_memoria_ram():
         db.session.rollback()
         return {'error': 'Erro ao cadastrar a memória RAM.'}, 500
 
+    registrar_auditoria(
+        acao = "criou",
+        entidade = "memoria ram",
+        entidade_id = nova.id,
+        descricao = f"Adicionou uma nova memoria ram {nova.quantidade}GB"
+    )
+
     return {'mensagem': 'Nova memória RAM cadastrada com sucesso', 'memoria_ram': nova.to_dict()}, 201
 
 @memoria_ram_bp.route('/', methods=['GET'])
@@ -163,6 +171,13 @@ def atualizar_memoria_ram(id):
         db.session.rollback()
         return {'error': 'Erro ao atualizar a memória RAM.'}, 500
 
+    registrar_auditoria(
+        acao = "atualizou",
+        entidade = "memoria ram",
+        entidade_id = memoria.id,
+        descricao = f"Atualizou a memoria ram {memoria.quantidade}GB"
+    )
+
     return {'mensagem': 'Memória RAM atualizada com sucesso', 'memoria_ram': memoria.to_dict()}, 200
 
 @memoria_ram_bp.route('/<int:id>', methods=['DELETE'])
@@ -179,5 +194,12 @@ def deletar_memoria_ram(id):
     except SQLAlchemyError:
         db.session.rollback()
         return {'error': 'Erro ao deletar a memória RAM.'}, 500
+
+    registrar_auditoria(
+        acao = "deletou",
+        entidade = "memoria ram",
+        entidade_id = memoria.id,
+        descricao = f"Deletou a memória ram {memoria.quantidade}GB"
+    )
 
     return {'mensagem': 'Memória RAM deletada com sucesso.'}, 200

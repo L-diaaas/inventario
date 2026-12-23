@@ -3,6 +3,7 @@ from catalogos.tipo_memoria_ram.tipo_memoria_ram_model import TipoMemoria, valid
 from pessoas.auth.decorators import apenas_ti
 from config import db
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from auditoria.auditoria_helper import registrar_auditoria
 
 tipo_memoria_ram_bp = Blueprint('tipo_memoria_ram_routes', __name__, url_prefix='/tipo-memoria')
 
@@ -22,6 +23,13 @@ def adicionar_tipo_ram():
     except IntegrityError:
         db.session.rollback()
         return {'error': 'Esse tipo de memória RAM já está cadastrado.'}, 409
+
+    registrar_auditoria(
+        acao = "criou",
+        entidade = "tipo_de_memoria_ram",
+        entidade_id = novo_tipo.id,
+        descricao = f"Adiciou um novo tipo de memória ram {novo_tipo.tipo}",
+    )
 
     return {'mensagem': 'Tipo de memória RAM cadastrado com sucesso', 'tipo': novo_tipo.to_dict()}, 201
 
@@ -61,6 +69,13 @@ def atualizar_tipo_memoria_ram(id):
         db.session.rollback()
         return {'error': 'Erro ao atualizar o tipo de memória RAM.'}, 500
 
+    registrar_auditoria(
+        acao = "atualizou",
+        entidade = "tipo de memoria ram",
+        entidade_id = tipo_ram.id,
+        descricao = f"Atualizou o tipo de memoria ram {tipo_ram.tipo}"
+    )
+
     return {'mensagem': 'Tipo de memória RAM atualizado com sucesso', 'tipo': tipo_ram.to_dict()}, 200
 
 @tipo_memoria_ram_bp.route('/<int:id>', methods=['DELETE'])
@@ -77,5 +92,12 @@ def deletar_tipo_memoria_ram(id):
     except SQLAlchemyError:
         db.session.rollback()
         return {'error': 'Erro ao deletar o tipo de memória RAM.'}, 500
+
+    registrar_auditoria(
+        acao = "deletou",
+        entidade = "tipo de memoria ram",
+        entidade_id = tipo_ram.id,
+        descricao = f"Deletou o tipo de memoria ram {tipo_ram.tipo}"
+    )
 
     return {'mensagem': 'Tipo de memória RAM deletado com sucesso.'}, 200
